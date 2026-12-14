@@ -5,6 +5,8 @@ Toolmate is a chat app with 25 built-in tools. You ask in plain language and the
 - **Frontend:** Next.js 16 (React 19, Tailwind CSS 4), in `frontend/`
 - **Backend:** FastAPI with a LangGraph ReAct agent (GPT-4o-mini), in `backend/`
 
+**Live demo:** [langgraph-react-agent-phi.vercel.app](https://langgraph-react-agent-phi.vercel.app) — an access code is required (available on request). The backend runs on Google Cloud Run and sleeps when idle, so the first request can take a few seconds.
+
 ---
 
 ## How it works
