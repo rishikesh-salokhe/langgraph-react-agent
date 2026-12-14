@@ -141,6 +141,7 @@ The Python Executor is off by default. To use it on your own machine, add `ENABL
 ## Known limits
 
 - Limits and conversation memory are kept in memory: a restart clears them, and several server processes would each have their own.
+- On Cloud Run the app sees requests from Google's proxy, not each visitor's own address, so the per-minute limit is effectively shared by all visitors. Reading the forwarded address in `limits.py` would fix this.
 - The Webpage Reader address check can be bypassed by a specially configured domain that changes address mid-request. Block private network access at the host if the server holds anything sensitive.
 - The backend status message and API title still say "LangGraph ReAct (gpt-4o-mini)".
 - Tools that call outside services (Currency, Dictionary, Stack Overflow, ArXiv, IP Lookup, Wikipedia, Webpage Reader) depend on those services being available.
