@@ -85,6 +85,7 @@ export default function Home() {
   const [isExample, setIsExample] = useState(false);
   const [accessCode, setAccessCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
+  const [codeError, setCodeError] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -109,12 +110,13 @@ export default function Home() {
     try {
       const res = await fetch(`${API_URL}/agent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Access-Code": accessCode },
+        headers: { "Content-Type": "application/json", "X-Access-Code": accessCode.trim() },
         body: JSON.stringify({ message: userMessage, thread_id: actualThreadId }),
       });
       if (res.status === 401) {
         // Put the question back so it can be re-sent once the code is entered
         setNeedsCode(true);
+        setCodeError(accessCode.trim() !== "");
         setMessages((prev) => prev.slice(0, -1));
         setInput(userMessage);
         return;
@@ -126,6 +128,7 @@ export default function Home() {
         return;
       }
       setNeedsCode(false);
+      setCodeError(false);
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: data.response, toolCalls: data.tool_calls },
@@ -148,16 +151,35 @@ export default function Home() {
   };
 
   return (
-    <div className="flex h-screen bg-slate-900 text-slate-100">
+    <div className="relative flex h-dvh overflow-hidden bg-slate-900 text-slate-100">
 
-      {/* Sidebar */}
+      {/* Mobile backdrop */}
+      {showTools && (
+        <div
+          className="fixed inset-0 z-20 bg-black/60 md:hidden"
+          onClick={() => setShowTools(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar: slide-over drawer on mobile, inline panel on desktop */}
       <div
         className={`${
-          showTools ? "w-72" : "w-0"
-        } transition-all duration-300 overflow-hidden bg-slate-800 border-r border-slate-700 flex-shrink-0`}
+          showTools ? "w-72 max-w-[85vw]" : "w-0"
+        } fixed inset-y-0 left-0 z-30 md:static md:z-auto md:max-w-none transition-all duration-300 overflow-hidden bg-slate-800 border-r border-slate-700 flex-shrink-0`}
       >
-        <div className="p-4 h-full overflow-y-auto">
-          <h2 className="text-lg font-bold text-slate-100 mb-1">🧰 Available Tools</h2>
+        <div className="p-4 h-full w-72 max-w-[85vw] md:max-w-none overflow-y-auto">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-100 mb-1">🧰 Available Tools</h2>
+            <button
+              type="button"
+              onClick={() => setShowTools(false)}
+              aria-label="Close tools"
+              className="md:hidden -mt-1 rounded-full px-2 py-1 text-xl leading-none text-slate-300 hover:bg-slate-700"
+            >
+              ×
+            </button>
+          </div>
           <p className="text-xs text-slate-400 mb-4">Click a tool to try an example</p>
           <div className="space-y-4">
             {TOOL_CATEGORIES.map((cat) => (
@@ -170,7 +192,10 @@ export default function Home() {
                     <button
                       key={tool.name}
                       type="button"
-                      onClick={() => tryTool(tool.prompt)}
+                      onClick={() => {
+                        tryTool(tool.prompt);
+                        if (window.innerWidth < 768) setShowTools(false);
+                      }}
                       title={tool.prompt}
                       className="cursor-pointer text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded-full transition-colors hover:bg-violet-600 hover:text-white focus-visible:outline-2 focus-visible:outline-violet-400"
                     >
@@ -188,18 +213,18 @@ export default function Home() {
       <div className="flex flex-col flex-1 min-w-0">
 
         {/* Header */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-700 bg-slate-800">
+        <div className="flex items-center gap-3 px-3 sm:px-4 py-3 border-b border-slate-700 bg-slate-800">
           <div className="min-w-0">
-            <h1 className="text-lg font-bold text-slate-100">Toolmate: <span className="font-normal text-slate-400">Your Everyday AI Sidekick</span></h1>
+            <h1 className="text-base sm:text-lg font-bold text-slate-100">Toolmate: <span className="font-normal text-slate-400">Your Everyday AI Sidekick</span></h1>
           </div>
         </div>
 
         {/* Tools toggle: pinned to the top left of the body */}
-        <div className="px-4 pt-3">
+        <div className="px-3 sm:px-4 pt-3">
           <button
             onClick={() => setShowTools(!showTools)}
             aria-expanded={showTools}
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:scale-105 hover:shadow-violet-500/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+            className="flex items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:scale-105 hover:shadow-violet-500/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
           >
             <span aria-hidden="true">🧰</span>
             {showTools ? "Hide Tools" : `Explore ${TOOL_COUNT} Tools`}
@@ -208,7 +233,7 @@ export default function Home() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
 
           {/* Welcome screen */}
           {messages.length === 0 && (
@@ -224,7 +249,7 @@ export default function Home() {
           {messages.map((msg, i) => (
             <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm ${
+                className={`max-w-[90%] sm:max-w-[80%] break-words overflow-x-auto rounded-2xl px-4 py-3 text-sm ${
                   msg.role === "user"
                     ? "bg-blue-600 text-white rounded-br-sm whitespace-pre-wrap"
                     : "bg-slate-700 text-slate-100 rounded-bl-sm"
@@ -258,7 +283,7 @@ export default function Home() {
         </div>
 
         {/* Input */}
-        <div className="p-4 border-t border-slate-700 bg-slate-800">
+        <div className="p-3 sm:p-4 border-t border-slate-700 bg-slate-800">
           {isExample && (
             <p role="status" className="max-w-4xl mx-auto mb-2 text-xs text-violet-300">
               💡 This is just an example to show the format. Edit it with your own values, then press Enter.
@@ -269,9 +294,17 @@ export default function Home() {
               <label htmlFor="access-code" className="block mb-1 text-xs text-amber-300">
                 🔒 Enter the access code, then press Send.
               </label>
+              {codeError && (
+                <p role="alert" className="mb-1 text-xs text-red-400">
+                  ❌ That access code is incorrect. Please try again.
+                </p>
+              )}
               <input
                 id="access-code"
                 type="password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
                 value={accessCode}
                 onChange={(e) => setAccessCode(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
@@ -289,13 +322,13 @@ export default function Home() {
                 if (!e.target.value) setIsExample(false);
               }}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-              placeholder="Ask anything... (search, calculate, convert, code)"
-              className="flex-1 bg-slate-700 text-slate-100 placeholder-slate-400 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Ask anything..."
+              className="flex-1 min-w-0 bg-slate-700 text-slate-100 placeholder-slate-400 rounded-xl px-3 sm:px-4 py-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
               onClick={() => sendMessage()}
               disabled={loading || !input.trim()}
-              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-5 py-3 rounded-xl text-sm font-medium transition-colors"
+              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 sm:px-5 py-3 rounded-xl text-sm font-medium transition-colors"
             >
               Send
             </button>
